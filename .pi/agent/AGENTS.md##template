@@ -28,6 +28,8 @@
 {% if yadm.class != "work" %}
 {% include "AGENTS.parts/20-web-search.md" %}
 
+{% include "AGENTS.parts/25-web-fetching.md" %}
+
 {% endif %}
 {% include "AGENTS.parts/45-subagents.md" %}
 
