@@ -17,6 +17,8 @@
 {% endif %}
 {% include "AGENTS.parts/40-git-and-prs.md" %}
 
+{% include "AGENTS.parts/42-nvim-comments.md" %}
+
 {% if yadm.class == "work" %}
 {% include "AGENTS.parts/work/git-and-prs.md" %}
 
