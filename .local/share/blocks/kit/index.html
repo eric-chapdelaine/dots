@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>app</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/vendor/mermaid.min.js"></script>
+</head>
+<body>
+<header id="top">
+  <div class="brand">blocks</div>
+  <h1 id="title">…</h1>
+  <div id="state" class="pill">loading</div>
+</header>
+<main id="app"></main>
+<div id="popover" hidden>
+  <form>
+    <div class="quote" id="quote"></div>
+    <textarea id="note" rows="3" placeholder="what should the agent know?  (⌘+enter to send)"></textarea>
+    <div class="row"><span class="hint" id="anchor-name"></span>
+      <button type="button" id="cancel">cancel</button>
+      <button type="submit" class="primary">send</button></div>
+  </form>
+</div>
+<script type="module" src="/static/app.js"></script>
+</body></html>

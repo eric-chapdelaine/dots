@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""blocks — an agent returns an app instead of a wall of text.
+
+An app is ~/apps/<id>/app.json: a title and a list of blocks. `blocks open`
+serves it in the browser; every answer and comment is appended to
+events.jsonl; `blocks wait` blocks until the user submits and prints the
+transcript, which is what you act on.
+
+    blocks new <id> [--template questions|explainer|flow]
+    blocks check <id>                      validate app.json
+    blocks open <id> [--no-browser]        start the server if needed, open the page
+    blocks wait <id> [--any] [--timeout S] [--json]
+    blocks transcript <id> [--json]        what the user has produced so far
+    blocks list                            every app and its state
+    blocks blocks [--json]                 the block catalogue (fields + example)
+    blocks serve [--port N] [--host H] [--verbose]
+    blocks where                           where the kit and apps live
+
+Exit codes: 0 done · 1 bad spec or bad usage · 2 wait timed out.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+
+
+def kit_home():
+    """Where the kit lives: $BLOCKS_HOME, the script's own directory when it is
+    the kit (running from a checkout), or the installed location."""
+    if os.environ.get("BLOCKS_HOME"):
+        return os.environ["BLOCKS_HOME"]
+    here = os.path.dirname(os.path.realpath(__file__))
+    if os.path.isfile(os.path.join(here, "store.py")):
+        return here
+    return os.path.expanduser("~/.local/share/blocks")
+
+
+HOME = kit_home()
+os.environ.setdefault("BLOCKS_HOME", HOME)      # store.py reads the same value
+sys.path.insert(0, HOME)
+import schema                                                    # noqa: E402
+import store                                                     # noqa: E402
+
+PORT = int(os.environ.get("BLOCKS_PORT", "8788"))
+TEMPLATES = os.path.join(store.HOME, "templates")
+
+
+# -- server plumbing -------------------------------------------------------
+
+def base_url():
+    return f"http://127.0.0.1:{PORT}"
+
+
+def server_up():
+    try:
+        with urllib.request.urlopen(f"{base_url()}/api/apps", timeout=1.5) as res:
+            return res.status == 200
+    except Exception:                                            # noqa: BLE001
+        return False
+
+
+def ensure_server():
+    if server_up():
+        return True
+    if not os.path.isfile(os.path.join(store.HOME, "server.py")):
+        sys.exit(f"kit not found in {store.HOME} (set BLOCKS_HOME if it lives elsewhere)")
+    log_path = "/tmp/blocks-server.log"
+    with open(log_path, "ab") as log:
+        subprocess.Popen([sys.executable, os.path.join(store.HOME, "server.py"), "--port", str(PORT)],
+                         stdout=log, stderr=log, start_new_session=True)
+    for _ in range(50):
+        time.sleep(0.1)
+        if server_up():
+            return True
+    sys.exit(f"server did not come up; see {log_path}")
+
+
+def fail(message, code=1):
+    print(message, file=sys.stderr)
+    sys.exit(code)
+
+
+def load_or_fail(app_id):
+    try:
+        return store.load_spec(app_id)
+    except FileNotFoundError as exc:
+        fail(str(exc))
+    except ValueError as exc:
+        fail(str(exc))
+
+
+# -- commands --------------------------------------------------------------
+
+def cmd_new(argv):
+    app_id = argv[0]
+    template = "questions"
+    force = "--force" in argv
+    for i, arg in enumerate(argv):
+        if arg == "--template" and i + 1 < len(argv):
+            template = argv[i + 1]
+    if not store.APP_ID_RE.match(app_id):
+        fail(f"{app_id!r} is not a valid id: use lowercase letters, digits and dashes")
+    source = os.path.join(TEMPLATES, f"{template}.json")
+    if not os.path.isfile(source):
+        have = ", ".join(sorted(os.path.splitext(f)[0] for f in os.listdir(TEMPLATES)))
+        fail(f"no template {template!r}; have: {have}")
+    target = store.spec_path(app_id)
+    if os.path.exists(target) and not force:
+        fail(f"{target} exists (--force overwrites it)")
+    with open(source, encoding="utf-8") as fh:
+        spec = json.load(fh)
+    spec["id"] = app_id
+    store.save_spec(app_id, spec)
+    print(target)
+    return 0
+
+
+def cmd_check(argv):
+    app_id = argv[0]
+    problems = schema.validate(load_or_fail(app_id))
+    if problems:
+        print(f"{app_id}: {len(problems)} problem{'s' if len(problems) > 1 else ''}", file=sys.stderr)
+        for problem in problems:
+            print("  " + problem, file=sys.stderr)
+        return 1
+    print(f"{app_id}: ok")
+    return 0
+
+
+def cmd_open(argv):
+    app_id = argv[0]
+    problems = schema.validate(load_or_fail(app_id))
+    if problems:
+        for problem in problems:
+            print("  " + problem, file=sys.stderr)
+        fail(f"{app_id}: fix the spec first (blocks check {app_id})")
+    ensure_server()
+    url = f"{base_url()}/app/{app_id}"
+    print(url)
+    if "--no-browser" not in argv:
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        if shutil.which(opener):
+            subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+def cmd_wait(argv):
+    app_id = argv[0]
+    timeout, want_any, as_json = 900.0, "--any" in argv, "--json" in argv
+    for i, arg in enumerate(argv):
+        if arg == "--timeout" and i + 1 < len(argv):
+            timeout = float(argv[i + 1])
+    load_or_fail(app_id)                                         # fail before blocking
+    baseline = len(store.read_events(app_id))
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        events = store.read_events(app_id)
+        if (want_any and len(events) > baseline) or (not want_any and store.submitted(events)):
+            break
+        time.sleep(0.4)
+    else:
+        print(f"nothing submitted after {int(timeout)}s", file=sys.stderr)
+        return 2
+    sys.stdout.write(json.dumps(store.session(app_id), indent=2) + "\n" if as_json
+                     else store.transcript(app_id))
+    return 0
+
+
+def cmd_transcript(argv):
+    app_id = argv[0]
+    load_or_fail(app_id)
+    if "--json" in argv:
+        sys.stdout.write(json.dumps(store.session(app_id), indent=2) + "\n")
+    else:
+        sys.stdout.write(store.transcript(app_id))
+    return 0
+
+
+def cmd_list(_argv):
+    try:
+        names = sorted(n for n in os.listdir(store.apps_dir()) if store.APP_ID_RE.match(n))
+    except FileNotFoundError:
+        names = []
+    for name in names:
+        try:
+            spec = store.load_spec(name)
+            events = store.read_events(name)
+        except (OSError, ValueError):
+            print(f"{name:<24} unreadable")
+            continue
+        state = "submitted" if store.submitted(events) else "open"
+        print(f"{name:<24} {state:<10} {len(events):>3} events  {spec.get('title', '')}")
+    return 0
+
+
+def cmd_blocks(argv):
+    if "--json" in argv:
+        sys.stdout.write(json.dumps(schema.catalogue(), indent=2) + "\n")
+    else:
+        sys.stdout.write(schema.render_catalogue() + "\n")
+    return 0
+
+
+def cmd_serve(argv):
+    ensure_server()
+    print(f"{base_url()} · kit {store.HOME} · apps {store.apps_dir()}")
+    return 0
+
+
+def cmd_where(_argv):
+    print(json.dumps({**store.where(), "port": PORT, "base": base_url()}, indent=2))
+    return 0
+
+
+COMMANDS = {"new": cmd_new, "check": cmd_check, "open": cmd_open, "wait": cmd_wait,
+            "transcript": cmd_transcript, "list": cmd_list, "blocks": cmd_blocks,
+            "catalogue": cmd_blocks, "serve": cmd_serve, "where": cmd_where}
+NEEDS_ID = {"new", "check", "open", "wait", "transcript"}
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        sys.stdout.write(__doc__)
+        return 0
+    command, argv = sys.argv[1], sys.argv[2:]
+    if command not in COMMANDS:
+        fail(f"unknown command {command!r}; try: blocks --help", 1)
+    if command in NEEDS_ID and not argv:
+        fail(f"blocks {command} needs an app id", 1)
+    return COMMANDS[command](argv) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
