@@ -1,0 +1,9 @@
+{
+  "id": "flow",
+  "title": "Refund flow — whiteboard",
+  "blocks": [
+    {"type": "note", "text": "Click a node in the diagram (it glows on hover) or a numbered step. Each comment carries the node id, so the agent knows exactly where you meant."},
+    {"type": "diagram", "id": "refund", "title": "refund sequence", "caption": "Draft — the agent will revise this and live-reload the page.",
+      "mermaid": "sequenceDiagram\n  actor U as Customer\n  participant S as Storefront\n  participant R as Refund API\n  participant PG as Payment provider\n  U->>S: click refund\n  S->>R: POST /refunds (order, amount, reason)\n  R->>R: check eligibility rules\n  alt partial refund\n    R->>PG: refund amount\n  else full refund\n    R->>PG: refund full amount + cancel subscription\n  end\n  PG-->>R: settled or failed\n  R-->>S: refund status\n  S-->>U: email receipt"}
+  ]
+}
