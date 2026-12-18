@@ -9,19 +9,20 @@
 {% include "AGENTS.parts/home/permissions.md" %}
 
 {% endif %}
-{% include "AGENTS.parts/35-local-verification.md" %}
-
 {% if yadm.class == "work" %}
 {% include "AGENTS.parts/work/verification.md" %}
 
-{% endif %}
+{% include "AGENTS.parts/work/git-and-prs.md" %}
+
+{% else %}
+{% include "AGENTS.parts/35-local-verification.md" %}
+
 {% include "AGENTS.parts/40-git-and-prs.md" %}
 
+{% endif %}
 {% include "AGENTS.parts/42-nvim-comments.md" %}
 
 {% if yadm.class == "work" %}
-{% include "AGENTS.parts/work/git-and-prs.md" %}
-
 {% include "AGENTS.parts/work/data-access.md" %}
 
 {% include "AGENTS.parts/work/skill-specifics.md" %}

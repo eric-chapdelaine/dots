@@ -22,6 +22,16 @@ Goal: I understand exactly how behavior changes, and we're confident nothing uni
 3. Answer: does it solve the stated problem? Is it the simplest approach that fits the codebase? What else does it touch?
 4. Check tests: are they meaningful and not bloated, and does non-trivial logic have coverage?
 5. Read existing review threads. Note which are addressed and which are open.
+6. Run the sweeps below (`standard` and above, own PRs too).
+
+## Sweeps
+
+1. **Reuse.** For each new method, service, table, flag, constant or classifier, search for an existing one that does the same job (search the domain nouns, the model that owns the data, the dependency list). Prefer it, or say in the PR why not.
+2. **Reached in production.** For each changed path, name the production caller (endpoint, job, cron, UI action) and confirm it passes the data the new code needs. When the caller is another app, check production data or logs.
+3. **Consumers.** For every constant, enum or state value, column, signature, config key and flag you add or change, find every reader and writer and say what each now does. Check new queries for NULL (`!=` and `NOT IN` drop NULLs), 0, blank, and id formats against a real row.
+4. **Second run and partial failure.** For every job, webhook, lock, external call and flag: what happens if it runs twice, fails halfway, or runs concurrently. No external I/O inside a DB lock. Retries have jitter and a bound. With the flag off, behavior is identical to before.
+5. **Sends.** List every place personal data leaves the app and check each destination is allowed (AGENTS.md lists which are). List every endpoint that takes an id from params and check it is authorized against the current user.
+6. **Decisions.** Any product rule the code encodes that isn't in the ticket or a linked doc goes in the PR Callouts as an open question.
 
 ## Output
 

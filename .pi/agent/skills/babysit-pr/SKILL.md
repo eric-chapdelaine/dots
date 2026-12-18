@@ -19,6 +19,7 @@ Run without stopping for questions. The only stop points are listed below.
    - Write every reply and any PR description edit per the `communicate` skill.
    - Valid: fix it, push, reply with one line ("Fixed in `<sha>`: <what changed>"), and resolve the thread.
    - Not valid: reply with one line explaining why, and resolve the thread.
+   - Batch: fix every open automated thread in one commit. Search the PR for other instances of the same pattern and fix them too, since reviewer bots raise siblings one push at a time. Re-check the fix diff against the repo's review rules (`create-pr` §3) before pushing.
 4. Repeat until every required check is green and no automated threads are unresolved.
 
 ## Stop and hand back to me when
@@ -29,4 +30,4 @@ Run without stopping for questions. The only stop points are listed below.
 
 ## Report
 
-When everything is green, or at a stop point, report: final check status, what failed and how it was handled (retried / fixed in `<sha>`), automated comments addressed, and anything waiting on me.
+When everything is green, or at a stop point, report: final check status, what failed and how it was handled (retried / fixed in `<sha>`), automated comments addressed, and anything waiting on me. End with the merge-readiness lines from `create-pr` §5.
