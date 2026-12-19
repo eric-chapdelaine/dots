@@ -1,0 +1,13 @@
+{
+  "id": "questions",
+  "title": "Three questions before I build it",
+  "blocks": [
+    {"type": "note", "text": "Swipe or press keys. Answers land in the agent's transcript — no need to retype anything in chat."},
+    {"type": "deck", "id": "q", "cards": [
+      {"id": "scope", "q": "Should this replace the current cron job, or run beside it?", "answer": "yesno", "hint": "replace = less code, beside = safer first step"},
+      {"id": "urgency", "q": "How urgent is a first version?", "answer": "rating", "max": 5},
+      {"id": "storage", "q": "Where should the queue live?", "answer": "choice", "options": ["Postgres", "Redis", "SQLite file", "don't know"]},
+      {"id": "edge", "q": "Anything the flow must handle that I haven't listed?", "answer": "text", "hint": "e.g. duplicate webhooks, clock skew, partial refunds"}
+    ]}
+  ]
+}
