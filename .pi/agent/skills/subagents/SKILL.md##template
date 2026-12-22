@@ -52,6 +52,23 @@ Tools (from `~/.pi/agent/extensions/herdr-subagents`): `subagent_spawn`, `subage
 - In VMs, `/root`, `/tmp` and `/var/cache` are tmpfs and are not kept in snapshots; install into `/opt` or `$HOME` (`/home/agent`).
 - `pig-env list` shows running envs and snapshots; `pig-env down <name>` stops one. Stop envs you started when done.
 
+{% if yadm.hostname == "Mac" %}
+## Resource budget
+
+Several root sessions can each run a full set of subagents, so memory is the real limit, not `maxLive`.
+
+- Assume about 8 GB for the OS and apps. A subagent VM costs 2 GB or more, a `pig-env` VM costs what `--memory` says, and a
+  dev stack on the host costs about 2 GB.
+- `subagent_spawn` refuses when free memory is under `minFreeMemoryPct` (25) or when `maxVms` (3) VMs are running anywhere on the
+  machine. If it refuses, wait or close something; never work around it by starting VMs by hand.
+- Before starting a `pig-env` yourself, run `memory_pressure | tail -1`; under 25% free, don't. Keep to one `pig-env`, with
+  `--memory` no larger than 6G unless Eric asked, and `pig-env down` it when finished.
+- Use `host` for read-only work (`reviewer`, `investigator`, `low-investigator`). Use `vm` only when the agent must write or
+  run untrusted code.
+- Spawn at most 2 subagents in one call, and wait for reports before spawning more.
+- Before ending a turn, run `subagent_list` and `pig-env list` and close or stop what is finished.
+{% endif %}
+
 ## Collecting results
 
 - `subagent_wait` blocks until the reports are in (or a subagent is blocked or gone). If you end your turn instead, each

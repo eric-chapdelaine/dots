@@ -19,6 +19,9 @@ import { defineTool, type ExtensionAPI, type ExtensionContext } from "@earendil-
 // Defaults; presets.json, and the work overlay in the private work-dots repo, can set both per machine.
 let maxDepth = 2;
 let maxLivePerTree = 8;
+// Machine-wide limits, since each root session has its own tree: refuse to spawn when free memory is low or too many VMs run.
+let minFreeMemoryPct = 25;
+let maxVms = 3;
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const STATE_ROOT = path.join(os.homedir(), ".pi", "agent", "herdr-subagents", "trees");
 const MCP_SOURCES = [path.join(os.homedir(), ".config", "mcp", "mcp.json"), path.join(os.homedir(), ".pi", "agent", "mcp-adapter.json")];
@@ -38,7 +41,7 @@ type Preset = {
 	mcp: string[];
 	mcpReadOnly: boolean;
 };
-type PresetFile = { mcpAliases: Record<string, string>; presets: Record<string, Preset>; maxDepth?: number; maxLive?: number; vmImage?: string; provider?: string };
+type PresetFile = { mcpAliases: Record<string, string>; presets: Record<string, Preset>; maxDepth?: number; maxLive?: number; vmImage?: string; provider?: string; minFreeMemoryPct?: number; maxVms?: number };
 type AgentRecord = {
 	name: string;
 	desc: string;
@@ -88,12 +91,31 @@ function loadPresets(): PresetFile {
 			maxLive: next.maxLive ?? merged.maxLive,
 			vmImage: next.vmImage ?? merged.vmImage,
 			provider: next.provider ?? merged.provider,
+			minFreeMemoryPct: next.minFreeMemoryPct ?? merged.minFreeMemoryPct,
+			maxVms: next.maxVms ?? merged.maxVms,
 		};
 	}
 	maxDepth = merged.maxDepth ?? maxDepth;
 	maxLivePerTree = merged.maxLive ?? maxLivePerTree;
+	minFreeMemoryPct = merged.minFreeMemoryPct ?? minFreeMemoryPct;
+	maxVms = merged.maxVms ?? maxVms;
 	defaultVmImage = merged.vmImage || defaultVmImage;
 	return merged;
+}
+
+function run(cmd: string, args: string[]): Promise<string> {
+	return new Promise((resolve) => execFile(cmd, args, { timeout: 10_000 }, (_error, stdout) => resolve(String(stdout ?? ""))));
+}
+
+// VMs on this machine from any session: gondolin runs qemu, Apple's Virtualization framework runs one XPC process per VM.
+async function countVms(): Promise<number> {
+	const procs = (await run("ps", ["-axo", "command"])).split("\n");
+	return procs.filter((c) => /^\S*qemu-system/.test(c) || c.includes("com.apple.Virtualization.VirtualMachine")).length;
+}
+
+async function freeMemoryPct(): Promise<number | undefined> {
+	const m = /free percentage:\s*(\d+)%/.exec(await run("memory_pressure", []));
+	return m ? Number(m[1]) : undefined;
 }
 
 function herdr(args: string[], timeoutMs = 60_000): Promise<any> {
@@ -237,7 +259,14 @@ async function spawnSubagent(params: any, ctx: ExtensionContext) {
 	const live = await Promise.all(readRecords().filter((r) => !r.closed).map(async (r) => ((await agentStatus(r.name)) === "gone" ? null : r)));
 	if (live.filter(Boolean).length >= maxLivePerTree) throw new Error(`This tree already has ${maxLivePerTree} live subagents; close finished ones with subagent_close first.`);
 
+	const free = await freeMemoryPct();
+	if (free !== undefined && free < minFreeMemoryPct) throw new Error(`Only ${free}% of memory is free (minimum ${minFreeMemoryPct}%). Wait, or close subagents, VMs and dev stacks, before spawning.`);
+
 	let sandbox: string = params.sandbox ?? preset.sandbox;
+	if (sandbox === "vm") {
+		const vms = await countVms();
+		if (vms >= maxVms) throw new Error(`${vms} VMs are already running on this machine (limit ${maxVms}, shared by all sessions). Use sandbox "host" for read-only work, or wait for one to finish.`);
+	}
 	// In a shared env the cwd must be mounted there; default to the env's first mount rather than the caller's cwd.
 	const envMounts = sandbox.startsWith("env:") ? readSharedEnv(sandbox.slice(4))?.mounts : undefined;
 	const cwd = fs.realpathSync(params.cwd ? path.resolve(ctx.cwd, params.cwd) : envMounts?.[0] ?? ctx.cwd);
