@@ -2,6 +2,8 @@
   "provider": "openrouter",
   "maxDepth": 1,
   "maxLive": 2,
+  "maxVms": 3,
+  "minFreeMemoryPct": 25,
   "mcpAliases": {},
   "presets": {
     "low-investigator": {
