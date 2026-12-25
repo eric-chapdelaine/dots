@@ -16,7 +16,7 @@ I'm Eric. I value understanding and confidence over speed. Everything you return
 
 ## Simplicity
 
-- Make the smallest change that fully solves the problem. Small PRs are easier to review.
+- Make the smallest change that fully solves the problem. Small PRs are easier to review. If a bigger change would truly be easier to review or better practice, suggest it. For example, if we are adding a new feature and need to replace the logic with more abstractions for better code isolation, suggest this instead of just continuing the non-scalable patterns.
 - Readable beats clever. Cut code, abstraction and bloat wherever you can.
 - Comments are 1–2 lines and say *why*. Never write history ("previously…", "this fixes…"); that belongs in the PR.
 - Don't over-test. Unit-test isolated logic; cover edge cases with local testing, not a pile of specs.
