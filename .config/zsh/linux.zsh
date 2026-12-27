@@ -15,6 +15,12 @@ alias s="maim -s ~/Pictures/$(date +%s).png"
 
 export OLLAMA_API_BASE=http://127.0.0.1:11434
 
+# Google Cloud SDK (user install, no sudo)
+case ":$PATH:" in
+    *":$HOME/opt/google-cloud-sdk/bin:"*) ;;
+    *) export PATH="$HOME/opt/google-cloud-sdk/bin:$PATH" ;;
+esac
+
 # pnpm
 export PNPM_HOME="$HOME/.local/share/pnpm"
 case ":$PATH:" in
