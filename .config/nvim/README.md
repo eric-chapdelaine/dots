@@ -28,7 +28,6 @@ Runs on Arch Linux and macOS. Where behaviour differs, the OS check is
 │       ├── formatting.lua      # conform.nvim
 │       ├── git.lua             # gitsigns, fugitive, rhubarb, blame
 │       ├── glance.lua          # LSP peek windows
-│       ├── local-fim.lua       # Local fill-in-the-middle completion
 │       ├── lsp.lua             # nvim-lspconfig + Mason
 │       ├── telescope.lua       # Fuzzy finder
 │       ├── toggleterm.lua      # Terminal management
@@ -62,7 +61,7 @@ looks dead, run `:MasonToolsInstall` then `:TSUpdate`.
 - **LSP**: vtsls (TS/JS), phpactor, pyright, lua_ls
 - **Folding**: treesitter `foldexpr`, all folds open by default (`foldlevel=99`)
 - **Formatting**: conform.nvim, project-aware (prettier/prettierd, php-cs-fixer, stylua)
-- **Completion**: nvim-cmp + LuaSnip, plus local FIM (Tab / Shift-Tab)
+- **Completion**: nvim-cmp + LuaSnip
 - **Debugging**: nvim-dap + dap-python + dap-view
 - **Git**: gitsigns, fugitive, rhubarb, blame.nvim
 
