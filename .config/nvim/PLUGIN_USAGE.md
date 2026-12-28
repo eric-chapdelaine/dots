@@ -17,7 +17,7 @@ This document covers all custom plugins added to enhance code navigation, contex
 > explaining. For the full plugin list, directory layout, and requirements see
 > [`README.md`](./README.md). Plugins *not* covered here: aerial, completion
 > (nvim-cmp/LuaSnip), dap, file-explorer (mini.files), formatting (conform),
-> lsp (lspconfig/Mason), telescope, treesitter, local-fim — all live in
+> lsp (lspconfig/Mason), telescope, treesitter — all live in
 > `lua/plugins/` and are self-documenting via their `desc` keymaps.
 
 ---
