@@ -47,3 +47,6 @@
 
 {% include "AGENTS.parts/linux/knowledge-base.md" %}
 {% endif %}
+{% if yadm.os == "Darwin" %}
+{% include "AGENTS.parts/darwin/codegraph.md" %}
+{% endif %}
