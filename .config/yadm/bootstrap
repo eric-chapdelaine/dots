@@ -56,6 +56,13 @@ Darwin)
         brew tap koekeishiya/formulae 2>/dev/null || true
         brew install koekeishiya/formulae/yabai koekeishiya/formulae/skhd 2>/dev/null \
             || warn "yabai/skhd: install manually (both need sudoers setup)"
+        # CodeGraph: structural code search for pi; config lives in
+        # .config/mcp/mcp.json##os.Darwin. Index repos individually.
+        if ! command -v codegraph >/dev/null 2>&1; then
+            log "codegraph: installing"
+            curl -fsSL https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh | sh \
+                || warn "codegraph: install failed, see https://github.com/colbymchenry/codegraph"
+        fi
     else
         warn "Homebrew missing — install it first: https://brew.sh"
         exit 1
@@ -185,6 +192,7 @@ cat <<'EOF'
                       (or `wyadm clone git@github.com:eric-chapdelaine/work-dots.git`)
   - pi provider keys: set in ~/.pi/agent/auth.json (never tracked)
   - macOS only:       yabai/skhd need sudoers + Accessibility permissions
+  - macOS only:       run `codegraph init --local-only --yes` in repos where structural questions matter
   - Arch only:        autorandr profiles are machine-specific; run autorandr --save <name>
   - Arch only:        systemctl --user enable --now airpods-eardetect  (AirPods auto-pause)
   - herdr:            run `herdr` once to accept onboarding, then `herdr config check`
